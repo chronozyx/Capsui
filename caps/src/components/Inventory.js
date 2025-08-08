@@ -1,18 +1,31 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 export default function Inventory() {
   const [tab, setTab] = useState("manage");
   const [supplies, setSupplies] = useState([
-    { name: "Syringes", stock: 100, used: 30, rejected: 2, in: 50, out: 20 },
-    { name: "Gloves", stock: 200, used: 100, rejected: 5, in: 120, out: 50 },
-    { name: "Alcohol", stock: 150, used: 60, rejected: 1, in: 80, out: 40 }
+    { name: "Syringes", total: 100, used: 30, rejected: 2 },
+    { name: "Gloves", total: 200, used: 100, rejected: 5 },
+    { name: "Alcohol", total: 150, used: 60, rejected: 1 }
   ]);
 
   const [newSupply, setNewSupply] = useState({ name: "", stock: 0 });
+  const [lowStockAlerts, setLowStockAlerts] = useState([]);
+
+  useEffect(() => {
+    const lowStock = supplies.filter(s => currentStock(s) <= 20).map(s => s.name);
+    setLowStockAlerts(lowStock);
+  }, [supplies]);
+
+  const currentStock = (supply) => supply.total - (supply.used + supply.rejected);
 
   const handleAddSupply = () => {
     if (!newSupply.name.trim()) return;
-    setSupplies([...supplies, { ...newSupply, used: 0, rejected: 0, in: 0, out: 0 }]);
+    setSupplies([...supplies, {
+      name: newSupply.name,
+      total: newSupply.stock,
+      used: 0,
+      rejected: 0
+    }]);
     setNewSupply({ name: "", stock: 0 });
   };
 
@@ -22,15 +35,15 @@ export default function Inventory() {
     setSupplies(updated);
   };
 
-  const handleEditStock = (index, value) => {
+  const handleEditUsedRejected = (index, field, value) => {
     const updated = [...supplies];
-    updated[index].stock = value;
+    updated[index][field] = parseInt(value) || 0;
     setSupplies(updated);
   };
 
-  const handleEditUsedRejected = (index, field, value) => {
+  const handleEditInitialStock = (index, value) => {
     const updated = [...supplies];
-    updated[index][field] = value;
+    updated[index].total = parseInt(value) || 0;
     setSupplies(updated);
   };
 
@@ -41,34 +54,28 @@ export default function Inventory() {
         <button className="bg-yellow-600 text-white px-4 py-2 rounded hover:bg-yellow-700">Export as PDF</button>
       </div>
 
+      {lowStockAlerts.length > 0 && (
+        <div className="mb-4 p-4 bg-red-100 text-red-800 rounded">
+          <strong>Low Stock Alert:</strong> {lowStockAlerts.join(", ")}
+        </div>
+      )}
+
       <div className="flex space-x-2 mb-4">
         <button
           onClick={() => setTab("manage")}
-          className={`px-4 py-2 rounded font-semibold ${
-            tab === "manage"
-              ? "bg-yellow-600 text-white"
-              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-          }`}
+          className={`px-4 py-2 rounded font-semibold ${tab === "manage" ? "bg-yellow-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
         >
           Manage Clinic Supplies
         </button>
         <button
           onClick={() => setTab("used")}
-          className={`px-4 py-2 rounded font-semibold ${
-            tab === "used"
-              ? "bg-yellow-600 text-white"
-              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-          }`}
+          className={`px-4 py-2 rounded font-semibold ${tab === "used" ? "bg-yellow-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
         >
           Used / Rejected Report
         </button>
         <button
           onClick={() => setTab("inout")}
-          className={`px-4 py-2 rounded font-semibold ${
-            tab === "inout"
-              ? "bg-yellow-600 text-white"
-              : "bg-gray-100 text-gray-700 hover:bg-gray-200"
-          }`}
+          className={`px-4 py-2 rounded font-semibold ${tab === "inout" ? "bg-yellow-600 text-white" : "bg-gray-100 text-gray-700 hover:bg-gray-200"}`}
         >
           In / Out Report
         </button>
@@ -86,7 +93,7 @@ export default function Inventory() {
             />
             <input
               type="number"
-              placeholder="Stock"
+              placeholder="Initial Stock"
               value={newSupply.stock}
               onChange={(e) => setNewSupply({ ...newSupply, stock: parseInt(e.target.value) || 0 })}
               className="border px-2 py-1 mr-2"
@@ -103,7 +110,7 @@ export default function Inventory() {
             <thead className="bg-yellow-100 text-yellow-800">
               <tr>
                 <th className="border px-4 py-2">Supply Name</th>
-                <th className="border px-4 py-2">Current Stock</th>
+                <th className="border px-4 py-2">Initial Stock</th>
                 <th className="border px-4 py-2">Actions</th>
               </tr>
             </thead>
@@ -114,8 +121,8 @@ export default function Inventory() {
                   <td className="border px-4 py-2">
                     <input
                       type="number"
-                      value={item.stock}
-                      onChange={(e) => handleEditStock(i, parseInt(e.target.value) || 0)}
+                      value={item.total}
+                      onChange={(e) => handleEditInitialStock(i, e.target.value)}
                       className="w-20 px-1 border"
                     />
                   </td>
@@ -152,7 +159,7 @@ export default function Inventory() {
                     <input
                       type="number"
                       value={item.used}
-                      onChange={(e) => handleEditUsedRejected(i, "used", parseInt(e.target.value) || 0)}
+                      onChange={(e) => handleEditUsedRejected(i, "used", e.target.value)}
                       className="w-20 px-1 border"
                     />
                   </td>
@@ -160,7 +167,7 @@ export default function Inventory() {
                     <input
                       type="number"
                       value={item.rejected}
-                      onChange={(e) => handleEditUsedRejected(i, "rejected", parseInt(e.target.value) || 0)}
+                      onChange={(e) => handleEditUsedRejected(i, "rejected", e.target.value)}
                       className="w-20 px-1 border"
                     />
                   </td>
@@ -177,16 +184,18 @@ export default function Inventory() {
             <thead className="bg-yellow-100 text-yellow-800">
               <tr>
                 <th className="border px-4 py-2">Supply Name</th>
-                <th className="border px-4 py-2">Supplies In</th>
+                <th className="border px-4 py-2">Initial Stock</th>
                 <th className="border px-4 py-2">Supplies Out</th>
+                <th className="border px-4 py-2">Current Stock</th>
               </tr>
             </thead>
             <tbody>
               {supplies.map((item, i) => (
                 <tr key={i} className="odd:bg-white even:bg-yellow-50">
                   <td className="border px-4 py-2">{item.name}</td>
-                  <td className="border px-4 py-2">{item.in}</td>
-                  <td className="border px-4 py-2">{item.out}</td>
+                  <td className="border px-4 py-2">{item.total}</td>
+                  <td className="border px-4 py-2">{item.used + item.rejected}</td>
+                  <td className="border px-4 py-2">{currentStock(item)}</td>
                 </tr>
               ))}
             </tbody>
